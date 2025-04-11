@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [3.26.1](https://github.com/ZeynalliZeynal/todoist-server/compare/v3.26.0...v3.26.1) (2025-04-11)
+
+
+### Bug Fixes
+
+* get project members with aggregate pipeline ([8c60276](https://github.com/ZeynalliZeynal/todoist-server/commit/8c602760de82dccef4c24497eb99cb68f9ddb286))
+
 ## [3.26.0](https://github.com/ZeynalliZeynal/todoist-server/compare/v3.25.2...v3.26.0) (2025-04-09)
 
 
