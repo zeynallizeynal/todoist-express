@@ -56,9 +56,56 @@ const notification_model_1 = __importStar(require("../model/notification.model")
 const notification_type_model_1 = __importDefault(require("../model/notification-type.model"));
 exports.getProjectMembers = (0, catch_errors_1.default)((req, res, next) => __awaiter(void 0, void 0, void 0, function* () {
     const validProjectId = zod_1.z.string().parse(req.params.id);
-    const members = yield member_model_1.default.find({
-        "memberships.entity": validProjectId,
-    }).populate("user", "name email avatar");
+    const members = yield member_model_1.default.aggregate([
+        {
+            $match: {
+                memberships: {
+                    $elemMatch: {
+                        "entity._id": validProjectId,
+                        status: "approved",
+                    },
+                },
+            },
+        },
+        {
+            $addFields: {
+                memberships: {
+                    $filter: {
+                        input: "$memberships",
+                        as: "membership",
+                        cond: {
+                            $and: [
+                                { $eq: ["$$membership.entity._id", validProjectId] },
+                                { $eq: ["$$membership.status", "approved"] },
+                            ],
+                        },
+                    },
+                },
+            },
+        },
+        {
+            $lookup: {
+                from: "users",
+                localField: "user",
+                foreignField: "_id",
+                as: "user",
+            },
+        },
+        {
+            $unwind: "$user",
+        },
+        {
+            $project: {
+                "user.name": 1,
+                "user._id": 1,
+                "user.email": 1,
+                "user.avatar": 1,
+                "user.online": 1,
+                "user.lastOnline": 1,
+                memberships: 1,
+            },
+        },
+    ]);
     res.status(http_status_codes_1.StatusCodes.OK).json({
         status: "success" /* ResponseStatues.SUCCESS */,
         data: {
@@ -74,7 +121,12 @@ exports.approveProjectMemberRequest = (0, catch_errors_1.default)((req, res, nex
             "memberships.entity._id": validData._id,
             "memberships.status": "pending",
             "memberships.invited": false,
-        }, { $set: { "memberships.$.status": "approved" } }, { new: true }).populate("user", "name email avatar"),
+        }, {
+            $set: {
+                "memberships.$.status": "approved",
+                "memberships.$.joinedAt": new Date(),
+            },
+        }, { new: true }).populate("user", "name email avatar"),
         notification_type_model_1.default.findOne({
             name: notification_model_1.NotificationTypeEnum.MEMBER_INVITATION_APPROVED,
         }),

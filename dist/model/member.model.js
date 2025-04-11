@@ -39,11 +39,13 @@ const schema = new mongoose_1.default.Schema({
                 type: Boolean,
                 required: true,
             },
+            invitedBy: Object,
             status: {
                 type: String,
                 enum: exports.MEMBER_STATUSES,
                 default: "pending",
             },
+            joinedAt: Date,
             permissions: [mongoose_1.default.Schema.Types.ObjectId],
             role: {
                 type: String,

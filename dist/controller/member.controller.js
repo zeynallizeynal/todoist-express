@@ -87,16 +87,8 @@ exports.deactivateMembershipsProfile = (0, catch_errors_1.default)((req, res, ne
 }));
 exports.getMembers = (0, catch_errors_1.default)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const members = yield member_model_1.default.find({
-        $and: [
-            {
-                $or: [
-                    { "memberships.status": "pending" },
-                    { "memberships.entity": { $exists: false } },
-                ],
-            },
-            { user: { $ne: req.userId } },
-            { activated: true },
-        ],
+        user: { $ne: req.userId },
+        activated: true,
     })
         .populate("user", "name email avatar location online lastOnline")
         .populate("memberships.entity")
@@ -169,7 +161,7 @@ exports.inviteMember = (0, catch_errors_1.default)((req, res, next) => __awaiter
     ]);
     if (existingMember)
         return next(new app_error_1.default("This member has already been invited here", http_status_codes_1.StatusCodes.CONFLICT));
-    const [memberToInvite, notificationType] = yield Promise.all([
+    const [memberToInvite, notificationType, sender] = yield Promise.all([
         member_model_1.default.findOne({
             _id: validMemberId,
             user: { $ne: req.userId },
@@ -185,6 +177,7 @@ exports.inviteMember = (0, catch_errors_1.default)((req, res, next) => __awaiter
         notification_type_model_1.default.findOne({
             name: notification_model_1.NotificationTypeEnum.MEMBER_INVITATION,
         }),
+        user_model_1.default.findById(req.userId).select("email name online lastOnline"),
     ]);
     if (!memberToInvite)
         return next(new app_error_1.default("No member found with this id", http_status_codes_1.StatusCodes.NOT_FOUND));
@@ -193,6 +186,7 @@ exports.inviteMember = (0, catch_errors_1.default)((req, res, next) => __awaiter
             $push: {
                 memberships: {
                     invited: true,
+                    invitedBy: sender,
                     entity: validData.entity,
                     entityType: validData.entityType,
                 },
@@ -301,10 +295,15 @@ exports.approveMembershipInvitation = (0, catch_errors_1.default)((req, res, nex
     const validEntityId = zod_1.z.string().parse(req.params.id);
     const memberships = yield member_model_1.default.findOneAndUpdate({
         user: req.userId,
-        "memberships.entity": validEntityId,
+        "memberships.entity.id": validEntityId,
         "memberships.status": "pending",
         "memberships.invited": true,
-    }, { $set: { "memberships.$.status": "approved" } }, { new: true });
+    }, {
+        $set: {
+            "memberships.$.status": "approved",
+            "memberships.$.joinedAt": new Date(),
+        },
+    }, { new: true });
     if (!memberships)
         return next(new app_error_1.default("No membership found with this entity", http_status_codes_1.StatusCodes.NOT_FOUND));
     res.status(http_status_codes_1.StatusCodes.OK).json({
@@ -319,7 +318,7 @@ exports.rejectMembershipInvitation = (0, catch_errors_1.default)((req, res, next
     const validEntityId = zod_1.z.string().parse(req.params.id);
     const memberships = yield member_model_1.default.findOneAndUpdate({
         user: req.userId,
-        "memberships.entity": validEntityId,
+        "memberships.entity.id": validEntityId,
         "memberships.status": "pending",
         "memberships.invited": true,
     }, { $set: { "memberships.$.status": "rejected" } }, { new: true });

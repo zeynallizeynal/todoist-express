@@ -19,8 +19,10 @@ export interface MemberDocument extends mongoose.Document {
       status: MemberStatus;
       role: MemberRole;
       invited: boolean;
+      invitedBy?: object;
+      joinedAt?: Date;
       permissions: mongoose.Types.ObjectId[];
-    }
+    },
   ];
 }
 
@@ -56,11 +58,13 @@ const schema = new mongoose.Schema<MemberDocument>(
           type: Boolean,
           required: true,
         },
+        invitedBy: Object,
         status: {
           type: String,
           enum: MEMBER_STATUSES,
           default: "pending",
         },
+        joinedAt: Date,
         permissions: [mongoose.Schema.Types.ObjectId],
         role: {
           type: String,
@@ -78,7 +82,7 @@ const schema = new mongoose.Schema<MemberDocument>(
       virtuals: true,
     },
     timestamps: true,
-  }
+  },
 );
 
 schema.pre(/^find/, function (this: Query<any, any>, next) {

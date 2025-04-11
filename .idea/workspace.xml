@@ -6,11 +6,6 @@
   <component name="ChangeListManager">
     <list default="true" id="6c96583f-d9f9-4d65-90ea-d52df6356be6" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/api/controller/member.controller.ts" beforeDir="false" afterPath="$PROJECT_DIR$/api/controller/member.controller.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dist/controller/member.controller.js" beforeDir="false" afterPath="$PROJECT_DIR$/dist/controller/member.controller.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dist/model/change-entry-type.model.js" beforeDir="false" afterPath="$PROJECT_DIR$/dist/model/change-entry-type.model.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dist/model/change-entry.model.js" beforeDir="false" afterPath="$PROJECT_DIR$/dist/model/change-entry.model.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/dist/model/changelog.model.js" beforeDir="false" afterPath="$PROJECT_DIR$/dist/model/changelog.model.js" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -228,6 +223,7 @@
       <workItem from="1743858693431" duration="5814000" />
       <workItem from="1744133039289" duration="4281000" />
       <workItem from="1744221247795" duration="1075000" />
+      <workItem from="1744395394509" duration="1696000" />
     </task>
     <servers />
   </component>

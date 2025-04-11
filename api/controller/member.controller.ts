@@ -30,7 +30,7 @@ export const activateMembershipsProfile = catchErrors(
     const profile = await MemberModel.findOneAndUpdate(
       { user: req.userId },
       { activated: true },
-      { new: true }
+      { new: true },
     ).populate("user", "name email avatar location online");
 
     res.status(StatusCodes.OK).json({
@@ -39,14 +39,14 @@ export const activateMembershipsProfile = catchErrors(
         profile,
       },
     });
-  }
+  },
 );
 export const deactivateMembershipsProfile = catchErrors(
   async (req, res, next) => {
     const profile = await MemberModel.findOneAndUpdate(
       { user: req.userId },
       { activated: false },
-      { new: true }
+      { new: true },
     ).populate("user", "name email avatar location online");
 
     res.status(StatusCodes.OK).json({
@@ -55,21 +55,13 @@ export const deactivateMembershipsProfile = catchErrors(
         profile,
       },
     });
-  }
+  },
 );
 
 export const getMembers = catchErrors(async (req, res) => {
   const members = await MemberModel.find({
-    $and: [
-      {
-        $or: [
-          { "memberships.status": "pending" },
-          { "memberships.entity": { $exists: false } },
-        ],
-      },
-      { user: { $ne: req.userId } },
-      { activated: true },
-    ],
+    user: { $ne: req.userId },
+    activated: true,
   })
     .populate("user", "name email avatar location online lastOnline")
     .populate("memberships.entity")
@@ -96,7 +88,7 @@ export const getMember = catchErrors(async (req, res, next) => {
 
   if (!user)
     return next(
-      new AppError("No member found with this email", StatusCodes.NOT_FOUND)
+      new AppError("No member found with this email", StatusCodes.NOT_FOUND),
     );
 
   const member = await MemberModel.findOne({
@@ -122,8 +114,8 @@ export const createMembershipProfile = catchErrors(async (req, res, next) => {
     return next(
       new AppError(
         "You have already a membership profile",
-        StatusCodes.CONFLICT
-      )
+        StatusCodes.CONFLICT,
+      ),
     );
 
   const profile = await MemberModel.create({ user: req.userId });
@@ -164,11 +156,11 @@ export const inviteMember = catchErrors(async (req, res, next) => {
     return next(
       new AppError(
         "This member has already been invited here",
-        StatusCodes.CONFLICT
-      )
+        StatusCodes.CONFLICT,
+      ),
     );
 
-  const [memberToInvite, notificationType] = await Promise.all([
+  const [memberToInvite, notificationType, sender] = await Promise.all([
     MemberModel.findOne({
       _id: validMemberId,
       user: { $ne: req.userId },
@@ -184,11 +176,12 @@ export const inviteMember = catchErrors(async (req, res, next) => {
     NotificationTypeModel.findOne({
       name: NotificationTypeEnum.MEMBER_INVITATION,
     }),
+    UserModel.findById(req.userId).select("email name online lastOnline"),
   ]);
 
   if (!memberToInvite)
     return next(
-      new AppError("No member found with this id", StatusCodes.NOT_FOUND)
+      new AppError("No member found with this id", StatusCodes.NOT_FOUND),
     );
 
   const [result] = await Promise.all([
@@ -196,6 +189,7 @@ export const inviteMember = catchErrors(async (req, res, next) => {
       $push: {
         memberships: {
           invited: true,
+          invitedBy: sender,
           entity: validData.entity,
           entityType: validData.entityType,
         },
@@ -204,7 +198,7 @@ export const inviteMember = catchErrors(async (req, res, next) => {
     NotificationModel.create({
       name: generateNotificationName(
         NotificationTypeEnum.MEMBER_INVITATION,
-        validData.entity.name
+        validData.entity.name,
       ),
       description: "You got a new invitation!",
       data: validData.entity,
@@ -249,8 +243,8 @@ export const inviteMembers = catchErrors(async (req, res, next) => {
     return next(
       new AppError(
         "All selected users are already invited, rejected, or approved this invitation.",
-        StatusCodes.CONFLICT
-      )
+        StatusCodes.CONFLICT,
+      ),
     );
   }
 
@@ -266,7 +260,7 @@ export const inviteMembers = catchErrors(async (req, res, next) => {
           entityType: validData.entityType,
         },
       },
-    }
+    },
   );
 
   res.status(StatusCodes.OK).json({
@@ -294,8 +288,8 @@ export const requestToJoinAsMember = catchErrors(async (req, res, next) => {
       return next(
         new AppError(
           "You cannot join to a project you own.",
-          StatusCodes.CONFLICT
-        )
+          StatusCodes.CONFLICT,
+        ),
       );
   }
 
@@ -313,8 +307,8 @@ export const requestToJoinAsMember = catchErrors(async (req, res, next) => {
     return next(
       new AppError(
         "You have already requested to join this entity.",
-        StatusCodes.CONFLICT
-      )
+        StatusCodes.CONFLICT,
+      ),
     );
   }
   const result = await MemberModel.findOneAndUpdate(
@@ -329,7 +323,7 @@ export const requestToJoinAsMember = catchErrors(async (req, res, next) => {
         },
       },
     },
-    { new: true, upsert: true }
+    { new: true, upsert: true },
   );
 
   res.status(StatusCodes.OK).json({
@@ -348,20 +342,25 @@ export const approveMembershipInvitation = catchErrors(
     const memberships = await MemberModel.findOneAndUpdate(
       {
         user: req.userId,
-        "memberships.entity": validEntityId,
+        "memberships.entity.id": validEntityId,
         "memberships.status": "pending",
         "memberships.invited": true,
       },
-      { $set: { "memberships.$.status": "approved" } },
-      { new: true }
+      {
+        $set: {
+          "memberships.$.status": "approved",
+          "memberships.$.joinedAt": new Date(),
+        },
+      },
+      { new: true },
     );
 
     if (!memberships)
       return next(
         new AppError(
           "No membership found with this entity",
-          StatusCodes.NOT_FOUND
-        )
+          StatusCodes.NOT_FOUND,
+        ),
       );
 
     res.status(StatusCodes.OK).json({
@@ -371,7 +370,7 @@ export const approveMembershipInvitation = catchErrors(
         memberships,
       },
     });
-  }
+  },
 );
 
 export const rejectMembershipInvitation = catchErrors(
@@ -381,20 +380,20 @@ export const rejectMembershipInvitation = catchErrors(
     const memberships = await MemberModel.findOneAndUpdate(
       {
         user: req.userId,
-        "memberships.entity": validEntityId,
+        "memberships.entity.id": validEntityId,
         "memberships.status": "pending",
         "memberships.invited": true,
       },
       { $set: { "memberships.$.status": "rejected" } },
-      { new: true }
+      { new: true },
     );
 
     if (!memberships)
       return next(
         new AppError(
           "No membership found with this entity",
-          StatusCodes.NOT_FOUND
-        )
+          StatusCodes.NOT_FOUND,
+        ),
       );
 
     res.status(StatusCodes.OK).json({
@@ -404,5 +403,5 @@ export const rejectMembershipInvitation = catchErrors(
         memberships,
       },
     });
-  }
+  },
 );

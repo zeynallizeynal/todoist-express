@@ -14,9 +14,56 @@ import NotificationTypeModel from "../model/notification-type.model";
 export const getProjectMembers = catchErrors(async (req, res, next) => {
   const validProjectId = z.string().parse(req.params.id);
 
-  const members = await MemberModel.find({
-    "memberships.entity": validProjectId,
-  }).populate("user", "name email avatar");
+  const members = await MemberModel.aggregate([
+    {
+      $match: {
+        memberships: {
+          $elemMatch: {
+            "entity._id": validProjectId,
+            status: "approved",
+          },
+        },
+      },
+    },
+    {
+      $addFields: {
+        memberships: {
+          $filter: {
+            input: "$memberships",
+            as: "membership",
+            cond: {
+              $and: [
+                { $eq: ["$$membership.entity._id", validProjectId] },
+                { $eq: ["$$membership.status", "approved"] },
+              ],
+            },
+          },
+        },
+      },
+    },
+    {
+      $lookup: {
+        from: "users",
+        localField: "user",
+        foreignField: "_id",
+        as: "user",
+      },
+    },
+    {
+      $unwind: "$user",
+    },
+    {
+      $project: {
+        "user.name": 1,
+        "user._id": 1,
+        "user.email": 1,
+        "user.avatar": 1,
+        "user.online": 1,
+        "user.lastOnline": 1,
+        memberships: 1,
+      },
+    },
+  ]);
 
   res.status(StatusCodes.OK).json({
     status: ResponseStatues.SUCCESS,
@@ -38,8 +85,13 @@ export const approveProjectMemberRequest = catchErrors(
           "memberships.status": "pending",
           "memberships.invited": false,
         },
-        { $set: { "memberships.$.status": "approved" } },
-        { new: true }
+        {
+          $set: {
+            "memberships.$.status": "approved",
+            "memberships.$.joinedAt": new Date(),
+          },
+        },
+        { new: true },
       ).populate("user", "name email avatar"),
       NotificationTypeModel.findOne({
         name: NotificationTypeEnum.MEMBER_INVITATION_APPROVED,
@@ -48,7 +100,7 @@ export const approveProjectMemberRequest = catchErrors(
 
     if (!memberships)
       return next(
-        new AppError("There is no request yet", StatusCodes.NOT_FOUND)
+        new AppError("There is no request yet", StatusCodes.NOT_FOUND),
       );
 
     await NotificationModel.create({
@@ -57,7 +109,7 @@ export const approveProjectMemberRequest = catchErrors(
         [
           (memberships.user as unknown as UserDocument).name,
           (memberships.memberships[0].entity as any).name,
-        ]
+        ],
       ),
       description: "You approved an invitation!",
       data: memberships.memberships[0].entity,
@@ -70,7 +122,7 @@ export const approveProjectMemberRequest = catchErrors(
       status: ResponseStatues.SUCCESS,
       data: { memberships },
     });
-  }
+  },
 );
 
 export const rejectProjectMemberRequest = catchErrors(
@@ -86,7 +138,7 @@ export const rejectProjectMemberRequest = catchErrors(
           "memberships.invited": false,
         },
         { $set: { "memberships.$.status": "rejected" } },
-        { new: true }
+        { new: true },
       ).populate("user", "name email avatar"),
       NotificationTypeModel.findOne({
         name: NotificationTypeEnum.MEMBER_INVITATION_REJECTED,
@@ -95,7 +147,7 @@ export const rejectProjectMemberRequest = catchErrors(
 
     if (!memberships)
       return next(
-        new AppError("There is no request yet", StatusCodes.NOT_FOUND)
+        new AppError("There is no request yet", StatusCodes.NOT_FOUND),
       );
 
     await NotificationModel.create({
@@ -104,7 +156,7 @@ export const rejectProjectMemberRequest = catchErrors(
         [
           (memberships.user as unknown as UserDocument).name,
           (memberships.memberships[0].entity as any).name,
-        ]
+        ],
       ),
       description: "You rejected an invitation!",
       data: memberships.memberships[0].entity,
@@ -117,5 +169,5 @@ export const rejectProjectMemberRequest = catchErrors(
       status: ResponseStatues.SUCCESS,
       data: { memberships },
     });
-  }
+  },
 );
